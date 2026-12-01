@@ -32,7 +32,7 @@ FB_APP_ID = os.getenv("FB_APP_ID", "").strip()
 FB_APP_SECRET = os.getenv("FB_APP_SECRET", "").strip()
 API_PUBLIC_URL = os.getenv("API_PUBLIC_URL", "https://tutien-backend-q0k6.onrender.com").strip().rstrip("/")
 
-# Danh sách cụm server của game (bạn có thể mở thêm S5, S6... tại đây bất cứ lúc nào)
+# Danh sách cụm server của game (status chỉ dùng 3 mức: "Tốt", "Đông", "Bảo trì")
 GAME_SERVERS = [
     {"id": "S1", "name": "S1 - Thạch Hạo", "status": "Tốt", "recommended": True},
     {"id": "S2", "name": "S2 - Bổ Thiên Các", "status": "Tốt", "recommended": False},
@@ -206,8 +206,8 @@ def get_or_create_social_user(username: str) -> dict:
 
 
 def get_or_create_server_save(conn, user_id: int, username: str, server_id: str) -> dict:
-    valid_ids = {s["id"] for s in GAME_SERVERS}
-    if server_id not in valid_ids:
+    sv_obj = next((s for s in GAME_SERVERS if s["id"] == server_id), None)
+    if sv_obj is None:
         raise HTTPException(status_code=400, detail={"message": "Máy chủ không tồn tại!"})
 
     if dung_postgres():
@@ -274,12 +274,14 @@ def _tao_html_quay_ve_game(token: str, username: str, display_name: str) -> str:
     <body style="font-family:sans-serif;text-align:center;margin-top:80px;background:#121212;color:#fff;padding:20px;">
         <h2>Đăng nhập Facebook thành công!</h2>
         <p>Đang tự động quay trở lại game <b>Tu Tiên Hoàn Mỹ</b>...</p>
-        <a id="openGameBtn" href="{deep_link}" style="display:inline-block;margin-top:20px;padding:12px 24px;background:#f59e0b;color:#000;font-weight:bold;border-radius:8px;text-decoration:none;">
+        <a id="openGameBtn" href="{android_intent_link}" style="display:inline-block;margin-top:20px;padding:12px 24px;background:#f59e0b;color:#000;font-weight:bold;border-radius:8px;text-decoration:none;">
             Mở Tu Tiên Hoàn Mỹ
         </a>
         <script>
             var isAndroid = /Android/i.test(navigator.userAgent);
             var targetUrl = isAndroid ? "{android_intent_link}" : "{deep_link}";
+            var btn = document.getElementById("openGameBtn");
+            if (btn) btn.href = targetUrl;
             window.location.replace(targetUrl);
             setTimeout(function() {{
                 window.location.href = "{deep_link}";
@@ -470,12 +472,10 @@ def facebook_login_start(state: str):
 
 @app.get("/auth/facebook/callback")
 async def facebook_login_callback(code: str = "", state: str = "", error: str = ""):
-    # Nếu trình duyệt gọi trùng lần 2 với cùng một code đã xử lý thành công -> trả thẳng trang quay về game
     if code and code in used_oauth_codes:
         cached = used_oauth_codes[code]
         return HTMLResponse(_tao_html_quay_ve_game(cached["token"], cached["username"], cached["display_name"]))
 
-    # Nếu state này đã được xác thực thành công trước đó -> trả thẳng trang quay về game
     if state and pending_oauth.get(state, {}).get("status") == "ok":
         cached_state = pending_oauth[state]
         return HTMLResponse(_tao_html_quay_ve_game(cached_state["token"], cached_state["username"], cached_state["display_name"]))
@@ -504,7 +504,6 @@ async def facebook_login_callback(code: str = "", state: str = "", error: str = 
             token_json = token_res.json()
             fb_token = token_json.get("access_token")
             if not fb_token:
-                # Kiểm tra lại lần nữa đề phòng request song song vừa hoàn tất xong
                 if code in used_oauth_codes:
                     cached = used_oauth_codes[code]
                     return HTMLResponse(_tao_html_quay_ve_game(cached["token"], cached["username"], cached["display_name"]))
@@ -606,6 +605,13 @@ def get_my_account(authorization: str = Header(default="")):
 @app.get("/character/{server_id}")
 def enter_server(server_id: str, authorization: str = Header(default="")):
     decoded = decode_user_from_header(authorization)
+
+    sv_obj = next((s for s in GAME_SERVERS if s["id"] == server_id), None)
+    if sv_obj is None:
+        raise HTTPException(status_code=400, detail={"message": "Máy chủ không tồn tại!"})
+    if sv_obj.get("status", "").strip().lower() in ("bảo trì", "bao tri", "baotri"):
+        raise HTTPException(status_code=403, detail={"message": f"{sv_obj['name']} đang bảo trì, vui lòng chọn server khác!"})
+
     conn = get_db()
     pdata = get_or_create_server_save(conn, decoded["uid"], decoded["username"], server_id)
     conn.close()
