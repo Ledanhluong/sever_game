@@ -34,9 +34,9 @@ API_PUBLIC_URL = os.getenv("API_PUBLIC_URL", "https://tutien-backend-q0k6.onrend
 
 # Danh sách cụm server của game (bạn có thể mở thêm S5, S6... tại đây bất cứ lúc nào)
 GAME_SERVERS = [
-    {"id": "S1", "name": "S1 - Thạch Hạo", "status": "Mới", "recommended": True},
+    {"id": "S1", "name": "S1 - Thạch Hạo", "status": "Tốt", "recommended": True},
     {"id": "S2", "name": "S2 - Bổ Thiên Các", "status": "Tốt", "recommended": False},
-    {"id": "S3", "name": "S3 - Hư Thần Giới", "status": "Đông", "recommended": False},
+    {"id": "S3", "name": "S3 - Hư Thần Giới", "status": "Bảo trì", "recommended": False},
     {"id": "S4", "name": "S4 - Thử Nghiệm", "status": "Đông", "recommended": False},
 ]
 
