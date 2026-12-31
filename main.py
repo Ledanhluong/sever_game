@@ -241,6 +241,7 @@ def get_or_create_server_save(conn, user_id: int, username: str, server_id: str)
         extra_dict = {}
 
     return {
+        "player_id": str(100000 + int(row_dict["id"])),
         "username": username,
         "server_id": server_id,
         "selected_character": row_dict["selected_character"],
